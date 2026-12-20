@@ -105,7 +105,7 @@ button{cursor:pointer}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .modal-head h2{font-size:16px;margin:0}
 .close{width:31px;height:31px;border:1px solid #465146;border-radius:10px;background:#202a23;color:white;font-size:17px}
-.type-switch{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#0e1410;padding:5px;border-radius:13px}
+.type-switch{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:#0e1410;padding:5px;border-radius:13px}
 .type-switch button{border:0;background:transparent;color:#aab5ab;border-radius:9px;padding:9px 2px;font-size:14px}
 .type-switch button.active{background:#3a3a29;color:#f2d99e}
 .historical-item{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #303830;font-size:11px}
@@ -199,6 +199,13 @@ button{cursor:pointer}
         <div class="notice" id="cashWarning">حدد مبلغ الاحتياطي التشغيلي حتى يتمكن النظام من تنبيهكم عند انخفاض السيولة.</div>
       </section>
 
+      <section class="card" id="receivablesCard">
+        <div class="card-head"><h2>مديونيات لصالح الصندوق</h2><span class="small-tag">بيع آجل ومستحقات</span></div>
+        <div class="stat-line"><span>إجمالي المبلغ المستحق</span><strong class="gold" id="homeReceivableTotal">٠ ر.س</strong></div>
+        <div id="homeReceivableRows"></div>
+        <button class="secondary edit" style="width:100%;margin-top:12px" onclick="openModal('receivableAdd')">＋ تسجيل مديونية / بيع آجل</button>
+      </section>
+
       <section class="card">
         <div class="card-head"><h2>حالة سداد العوائل</h2><button class="text-btn" onclick="showView('families')">إدارة العوائل ←</button></div>
         <div class="progress-meta"><span id="collectionText">المحصّل ٠ ر.س</span><span id="collectionPercent">٠٪</span></div>
@@ -239,6 +246,9 @@ button{cursor:pointer}
         <div class="stat-line"><span>الرصيد النقدي بنهاية الشهر</span><strong class="gold" id="bCash">٠ ر.س</strong></div>
         <div class="stat-line"><span>الالتزامات القائمة (سلف وموردون)</span><strong id="bDebt">٠ ر.س</strong></div>
         <div class="stat-line"><span>منها: سلف شخصية مستحقة</span><strong id="bPersonalAdvances">٠ ر.س</strong></div>
+        <div class="stat-line"><span>مبيعات آجلة مسجلة</span><strong id="bReceivableSales" class="gold">٠ ر.س</strong></div>
+        <div class="stat-line"><span>تحصيل مديونيات</span><strong id="bReceivableCollections" class="green">٠ ر.س</strong></div>
+        <div class="stat-line"><span>المديونيات المتبقية لصالح الصندوق</span><strong id="bReceivables" class="gold">٠ ر.س</strong></div>
       </div>
       <div class="card">
         <div class="card-head"><h2>تفصيل استحقاق العوائل</h2><span class="small-tag">للشهر المحدد</span></div>
@@ -256,7 +266,7 @@ button{cursor:pointer}
       <div class="card">
         <div class="form-grid">
           <div class="field"><label>الشهر</label><input type="month" id="recordMonth" onchange="renderRecords()"></div>
-          <div class="field"><label>نوع الحركة</label><select id="recordType" onchange="renderRecords()"><option value="all">الكل</option><option value="expense">مصروف</option><option value="otherIncome">إيراد</option><option value="payment">سداد</option></select></div>
+          <div class="field"><label>نوع الحركة</label><select id="recordType" onchange="renderRecords()"><option value="all">الكل</option><option value="expense">مصروف</option><option value="otherIncome">إيراد</option><option value="payment">سداد</option><option value="receivables">مديونيات الصندوق</option></select></div>
         </div>
         <div id="recordsList"></div>
       </div>
@@ -348,9 +358,10 @@ button{cursor:pointer}
 
       <button data-type="otherIncome" onclick="setModalType('otherIncome')">إيراد</button>
       <button data-type="payment" onclick="setModalType('payment')">سداد</button>
+      <button data-type="receivableAdd" onclick="setModalType('receivableAdd')">مديونية</button>
     </div>
     <form id="entryForm" onsubmit="saveEntry(event)">
-      <div class="field hidden" id="directionField"><label for="direction">نوع السداد</label><select id="direction" onchange="setModalType('payment')"><option value="contribution">سداد عائلة للصندوق (+)</option><option value="debtPayment">سداد دين من الصندوق (−)</option></select></div>
+      <div class="field hidden" id="directionField"><label for="direction">نوع السداد</label><select id="direction" onchange="setModalType('payment')"><option value="contribution">سداد عائلة للصندوق (+)</option><option value="debtPayment">سداد التزام من الصندوق (−)</option><option value="receivablePayment">تحصيل مديونية للصندوق (+)</option></select></div>
       <div class="field"><label>المبلغ (ر.س)</label><input id="entryAmount" type="number" min="0.01" step="0.01" placeholder="أدخل المبلغ" required></div>
       <div class="field" id="dateField"><label>التاريخ</label><input id="entryDate" type="date" required></div>
       <div class="field" id="descriptionField"><label>البيان / وصف الحركة</label><input id="entryDescription" type="text" placeholder="مثال: شراء علف أو مستلزمات"></div>
@@ -366,7 +377,8 @@ button{cursor:pointer}
  <div class="pick"><label>اختيار من الصور<input type="file" accept="image/*" onchange="pickPhoto(this)"></label><label>التقاط صورة<input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this)"></label></div>
  <div id="photoInfo" role="status"></div>
  <div id="photoBox" hidden><img alt="معاينة الفاتورة" id="thumb"><button type="button" class="text-btn" onclick="clearPhoto()">إزالة الصورة</button></div>
- </section><div class="field hidden" id="debtPartyField"><label>الجهة / صاحب الدين</label><input id="entryDebtParty" type="text" placeholder="اسم الشخص أو الجهة"></div>
+ </section><div class="field hidden" id="dueDateField"><label>موعد السداد المتوقع (اختياري)</label><input id="entryDueDate" type="date"></div>
+      <div class="field hidden" id="debtPartyField"><label id="debtPartyLabel">الجهة / صاحب الدين</label><input id="entryDebtParty" type="text" placeholder="اسم الشخص أو الجهة"></div>
       <div class="field"><label>ملاحظات (اختياري)</label><textarea id="entryNote" placeholder="أي تفاصيل إضافية..."></textarea></div>
       <button class="primary" type="submit">حفظ الحركة</button>
     </form>
@@ -620,22 +632,46 @@ async function copyKey(){
 function num(n){return Number(n)||0}
 function monthTransactions(k){return state.transactions.filter(t=>(t.date||'').slice(0,7)===k)}
 function totals(k){
- const ts=monthTransactions(k);let contrib=0,other=0,expenses=0,cashExpenses=0,debtPayments=0,creditExpenses=0;
- ts.forEach(t=>{if(t.type==='contribution')contrib+=num(t.amount);if(t.type==='otherIncome')other+=num(t.amount);if(t.type==='expense'){expenses+=num(t.amount);if(t.paymentMode==='credit')creditExpenses+=num(t.amount);else cashExpenses+=num(t.amount)}if(t.type==='debtPayment')debtPayments+=num(t.amount)});
- return {contrib,other,expenses,cashExpenses,debtPayments,creditExpenses,net:contrib+other-expenses,ts};
+ const ts=monthTransactions(k);let contrib=0,other=0,expenses=0,cashExpenses=0,debtPayments=0,creditExpenses=0,receivableSales=0,receivableCollections=0;
+ ts.forEach(t=>{
+  if(t.type==='contribution')contrib+=num(t.amount);
+  if(t.type==='otherIncome')other+=num(t.amount);
+  if(t.type==='expense'){expenses+=num(t.amount);if(t.paymentMode==='credit')creditExpenses+=num(t.amount);else cashExpenses+=num(t.amount)}
+  if(t.type==='debtPayment')debtPayments+=num(t.amount);
+  if(t.type==='receivableAdd')receivableSales+=num(t.amount);
+  if(t.type==='receivablePayment')receivableCollections+=num(t.amount);
+ });
+ return {contrib,other,expenses,cashExpenses,debtPayments,creditExpenses,receivableSales,receivableCollections,net:contrib+other+receivableCollections-expenses,ts};
 }
-function monthShortage(k){let t=totals(k);return Math.max(0,Math.round((t.expenses-t.contrib)*100))/100}
+function monthShortage(k){let t=totals(k);return Math.max(0,Math.round((t.expenses-t.contrib-t.other-t.receivableCollections)*100))/100}
 function familyDue(k,id){let h=Math.round(monthShortage(addMonths(k,-1))*100),i=FAMILIES.findIndex(f=>f.id===id);return num(state.baseDue[id])+(Math.floor(h/3)+(i<h%3?1:0))/100}
 function familyPaid(k,id){return monthTransactions(k).filter(t=>t.type==='contribution'&&t.familyId===id).reduce((s,t)=>s+num(t.amount),0)}
 function cashAt(k){
  let balance=num(state.openingBalance);
  const all=[...state.transactions].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
- all.forEach(t=>{if((t.date||'').slice(0,7)<=k){if(t.type==='contribution'||t.type==='otherIncome')balance+=num(t.amount);if(t.type==='expense'&&t.paymentMode!=='credit'&&t.paymentMode!=='pocket')balance-=num(t.amount);if(t.type==='debtPayment')balance-=num(t.amount)}});
+ all.forEach(t=>{if((t.date||'').slice(0,7)<=k){if(t.type==='contribution'||t.type==='otherIncome')balance+=num(t.amount);if(t.type==='expense'&&t.paymentMode!=='credit'&&t.paymentMode!=='pocket')balance-=num(t.amount);if(t.type==='debtPayment')balance-=num(t.amount);if(t.type==='receivablePayment')balance+=num(t.amount)}});
  return balance;
 }
 function debtAt(k){
  return state.transactions.filter(t=>(t.date||'').slice(0,7)<=k).reduce((s,t)=>s+(t.type==='expense'&&(t.paymentMode==='credit'||t.paymentMode==='pocket')?num(t.amount):0)+(t.type==='debtAdd'?num(t.amount):0)-(t.type==='debtPayment'?num(t.amount):0),0);
 }
+function liabilityBalanceForParty(party,date='9999-12-31'){
+ return state.transactions.filter(t=>(t.date||'')<=date&&t.debtParty===party).reduce((s,t)=>s+((t.type==='debtAdd'||(t.type==='expense'&&(t.paymentMode==='credit'||t.paymentMode==='pocket')))?num(t.amount):0)-(t.type==='debtPayment'?num(t.amount):0),0);
+}
+function receivableBalanceForParty(party,date='9999-12-31'){
+ return state.transactions.filter(t=>(t.date||'')<=date&&t.debtParty===party).reduce((s,t)=>s+(t.type==='receivableAdd'?num(t.amount):0)-(t.type==='receivablePayment'?num(t.amount):0),0);
+}
+function receivableRowsAt(k){
+ const grouped=new Map();
+ state.transactions.filter(t=>(t.date||'').slice(0,7)<=k&&(t.type==='receivableAdd'||t.type==='receivablePayment')).forEach(t=>{
+  const name=(t.debtParty||'غير محدد').trim();
+  const row=grouped.get(name)||{name,added:0,paid:0,remaining:0};
+  if(t.type==='receivableAdd')row.added+=num(t.amount);else row.paid+=num(t.amount);
+  grouped.set(name,row);
+ });
+ return [...grouped.values()].map(r=>({...r,remaining:Math.max(0,r.added-r.paid)})).filter(r=>r.remaining>0.009).sort((a,b)=>b.remaining-a.remaining);
+}
+function receivableTotalAt(k){return receivableRowsAt(k).reduce((sum,r)=>sum+r.remaining,0);}
 function personalAdvancesAt(k){
  const rows=state.transactions.filter(t=>(t.date||'').slice(0,7)<=k);
  const people=new Set(rows.filter(t=>t.type==='expense'&&t.paymentMode==='pocket'&&t.paidBy).map(t=>t.paidBy));
@@ -653,7 +689,12 @@ function showView(name){
  if(name==='settings'){document.getElementById('openingBalance').value=state.openingBalance||'';document.getElementById('reserveTarget').value=state.reserveTarget||0;}
  renderAll();window.scrollTo({top:0,behavior:'smooth'});
 }
-function renderAll(){renderHome();renderBudget();renderRecords();renderFamilies();document.getElementById('homeMonth').textContent=monthFmt(currentMonth)}
+function renderAll(){renderHome();renderBudget();renderRecords();renderFamilies();renderReceivables();document.getElementById('homeMonth').textContent=monthFmt(currentMonth)}
+function renderReceivables(){
+ const rows=receivableRowsAt('9999-12');
+ elById('homeReceivableTotal').textContent=money(rows.reduce((sum,r)=>sum+r.remaining,0));
+ elById('homeReceivableRows').innerHTML=rows.length?rows.map(r=>`<div class="stat-line"><span>${esc(r.name)}<small style="display:block;color:#a7b0a8;font-weight:400;margin-top:4px">أصل المديونية ${money(r.added)} • المحصّل ${money(r.paid)}</small></span><strong class="gold">المتبقي ${money(r.remaining)}</strong></div>`).join(''):'<div class="empty">لا توجد مديونيات مستحقة للصندوق حاليًا.</div>';
+}
 function renderHome(){
  const t=totals(currentMonth), cash=allCash(), debt=debtAt('9999-12');
  document.getElementById('cashBalance').textContent=money(cash);
@@ -702,6 +743,9 @@ function renderBudget(){
  document.getElementById('bCash').textContent=money(cashAt(selectedMonth));
  document.getElementById('bDebt').textContent=money(Math.max(0,debtAt(selectedMonth)));
  document.getElementById('bPersonalAdvances').textContent=money(personalAdvancesAt(selectedMonth));
+ document.getElementById('bReceivableSales').textContent=money(t.receivableSales);
+ document.getElementById('bReceivableCollections').textContent=money(t.receivableCollections);
+ document.getElementById('bReceivables').textContent=money(receivableTotalAt(selectedMonth));
  document.getElementById('budgetFamilyRows').innerHTML=FAMILIES.map(f=>{
   const due=familyDue(selectedMonth,f.id),paid=familyPaid(selectedMonth,f.id),left=Math.max(0,due-paid);
   return `<div class="stat-line"><span>${f.name} — المستحق ${money(due)}</span><strong class="${left<=0?'green':'gold'}">المسدّد ${money(paid)}<br><small style="color:#a7b0a8;font-weight:400">المتبقي ${money(left)}</small></strong></div>`;
@@ -720,7 +764,9 @@ function txMeta(t){
  }
  if(t.type==='contribution'){let f=FAMILIES.find(x=>x.id===t.familyId);return {icon:'＋',label:'سداد '+(f?f.name:'عائلة'),sub:'وارد للصندوق',amount:'+ '+money(t.amount),cls:'green'}}
  if(t.type==='otherIncome')return {icon:'↗',label:t.description||'إيراد آخر',sub:'إيراد للصندوق',amount:'+ '+money(t.amount),cls:'green'};
- if(t.type==='debtPayment')return {icon:'✓',label:t.description||'سداد دين',sub:t.debtParty||'سداد التزام',amount:'− '+money(t.amount),cls:'gold'};
+ if(t.type==='debtPayment')return {icon:'✓',label:t.description||'سداد التزام',sub:t.debtParty||'سداد التزام من الصندوق',amount:'− '+money(t.amount),cls:'gold'};
+ if(t.type==='receivableAdd')return {icon:'◷',label:t.description||'مديونية للصندوق',sub:'مستحق على: '+(t.debtParty||'غير محدد')+(t.dueDate?' • موعد السداد: '+dateFmt(t.dueDate):''),amount:'مستحق '+money(t.amount),cls:'gold'};
+ if(t.type==='receivablePayment')return {icon:'✓',label:t.description||'تحصيل مديونية',sub:'تحصيل من: '+(t.debtParty||'غير محدد'),amount:'+ '+money(t.amount),cls:'green'};
  return {icon:'!',label:t.description||'دين سابق',sub:t.debtParty||'التزام مسجل',amount:'+ '+money(t.amount),cls:'red'};
 }
 function txHTML(t,withDelete=false,summary=false){
@@ -731,7 +777,7 @@ function txHTML(t,withDelete=false,summary=false){
 }
 function renderRecords(){
  const month=document.getElementById('recordMonth')?.value||'all',type=document.getElementById('recordType')?.value||'all';
- let list=[...state.transactions].filter(t=>(month==='all'||(t.date||'').slice(0,7)===month)&&(type==='all'||t.type===type||(type==='payment'&&['contribution','debtPayment'].includes(t.type)))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ let list=[...state.transactions].filter(t=>(month==='all'||(t.date||'').slice(0,7)===month)&&(type==='all'||t.type===type||(type==='payment'&&['contribution','debtPayment','receivablePayment'].includes(t.type))||(type==='receivables'&&['receivableAdd','receivablePayment'].includes(t.type)))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  document.getElementById('recordsList').innerHTML=list.length?list.map(t=>txHTML(t,true)).join(''):'<div class="empty">لا توجد حركات تطابق التصفية المحددة.</div>';
 }
 function renderFamilies(){
@@ -750,13 +796,13 @@ async function saveFamilySettings(){FAMILIES.forEach(f=>state.baseDue[f.id]=num(
 
 function todayISO(){return new Date(Date.now()+10800000).toISOString().slice(0,10)}
 function shiftMonth(delta){selectedMonth=addMonths(selectedMonth,delta);renderAll()}
-function openModal(type='expense'){clearPhoto();document.getElementById('entryForm').reset();modalType=type;document.getElementById('entryAmount').value='';document.getElementById('entryDate').value=todayISO();document.getElementById('entryDescription').value='';document.getElementById('entryNote').value='';document.getElementById('entryDebtParty').value='';document.getElementById('entryPaidBy').value='';document.getElementById('entryRequestedBy').value='';setModalType(type);document.getElementById('modalOverlay').classList.add('show')}
+function openModal(type='expense'){clearPhoto();document.getElementById('entryForm').reset();modalType=type;document.getElementById('entryAmount').value='';document.getElementById('entryDate').value=todayISO();document.getElementById('entryDueDate').value='';document.getElementById('entryDescription').value='';document.getElementById('entryNote').value='';document.getElementById('entryDebtParty').value='';document.getElementById('entryPaidBy').value='';document.getElementById('entryRequestedBy').value='';setModalType(type);document.getElementById('modalOverlay').classList.add('show')}
 function closeModal(){clearPhoto();document.getElementById('modalOverlay').classList.remove('show')}
 function setModalType(type){
  elById('directionField').classList.toggle('hidden',type!=='payment');modalType=type==='payment'?elById('direction').value:type;
  document.querySelectorAll('#typeSwitch button').forEach(b=>b.classList.toggle('active',b.dataset.type===type));
- const isExpense=modalType==='expense',isContrib=modalType==='contribution',isDebt=modalType==='debtPayment';
- elById('modalTitle').textContent=({expense:'تسجيل مصروف',otherIncome:'تسجيل إيراد',payment:'تسجيل سداد'})[type];
+ const isExpense=modalType==='expense',isContrib=modalType==='contribution',isDebt=modalType==='debtPayment',isReceivableAdd=modalType==='receivableAdd',isReceivablePayment=modalType==='receivablePayment';
+ elById('modalTitle').textContent=({expense:'تسجيل مصروف',otherIncome:'تسجيل إيراد',payment:'تسجيل سداد',receivableAdd:'تسجيل مديونية للصندوق'})[type]||(isReceivablePayment?'تحصيل مديونية للصندوق':isDebt?'سداد التزام من الصندوق':'تسجيل حركة');
  document.getElementById('categoryField').classList.toggle('hidden',!isExpense);
  document.getElementById('paymentModeField').classList.toggle('hidden',!isExpense);
  document.getElementById('expenseStatusField').classList.toggle('hidden',!isExpense);
@@ -764,10 +810,12 @@ function setModalType(type){
  document.getElementById('requestedByField').classList.toggle('hidden',!isExpense);
  document.getElementById('proofField').classList.toggle('hidden',!isExpense);
  document.getElementById('familyField').classList.toggle('hidden',!isContrib);
- document.getElementById('photoField').hidden=!isExpense;togglePocketField();
- document.getElementById('debtPartyField').classList.toggle('hidden',!isDebt);
+ document.getElementById('photoField').hidden=!(isExpense||isReceivableAdd);togglePocketField();
+ document.getElementById('debtPartyField').classList.toggle('hidden',!(isDebt||isReceivableAdd||isReceivablePayment));
+ document.getElementById('debtPartyLabel').textContent=isReceivableAdd||isReceivablePayment?'اسم المدين / الجهة المستحقة عليها المديونية':'الجهة / صاحب الالتزام';
+ document.getElementById('entryDebtParty').required=isDebt||isReceivableAdd||isReceivablePayment;
+ document.getElementById('dueDateField').classList.toggle('hidden',!isReceivableAdd);
  document.getElementById('descriptionField').classList.toggle('hidden',isContrib);
-
 }
 function togglePocketField(){
  const isExpense=modalType==='expense';
@@ -792,12 +840,22 @@ async function saveEntry(e){
  }
  if(modalType==='contribution'){t.familyId=document.getElementById('entryFamily').value;t.description='سداد عائلة'}
  if(modalType==='otherIncome')t.description=document.getElementById('entryDescription').value.trim()||'إيراد آخر';
- if(modalType==='debtPayment'){t.description=document.getElementById('entryDescription').value.trim()||'سداد دين';t.debtParty=document.getElementById('entryDebtParty').value.trim()}
- if(t.type==='debtPayment'||t.type==='debtAdd'){
- if(!t.debtParty)return toast('أدخل اسم صاحب الدين')
- if(t.type==='debtPayment'&&Math.round(amount*100)>Math.round(state.transactions.filter(x=>x.debtParty===t.debtParty&&x.date<=date).reduce((n,x)=>n+(x.type==='debtPayment'?-1:1)*x.amount,0)*100))return toast('السداد يتجاوز المستحق لهذا الاسم.')
+ if(modalType==='debtPayment'){t.description=document.getElementById('entryDescription').value.trim()||'سداد التزام';t.debtParty=document.getElementById('entryDebtParty').value.trim()}
+ if(modalType==='receivableAdd'){
+  t.description=document.getElementById('entryDescription').value.trim()||'بيع آجل';
+  t.debtParty=document.getElementById('entryDebtParty').value.trim();
+  t.dueDate=document.getElementById('entryDueDate').value||'';
+  if(!t.debtParty)return toast('أدخل اسم الشخص أو الجهة المدينة');
  }
- const photo=t.type==='expense'?pendingPhoto:null
+ if(modalType==='receivablePayment'){
+  t.description=document.getElementById('entryDescription').value.trim()||'تحصيل مديونية';
+  t.debtParty=document.getElementById('entryDebtParty').value.trim();
+  if(!t.debtParty)return toast('أدخل اسم المدين');
+ }
+ if(t.type==='debtPayment'&&!t.debtParty)return toast('أدخل اسم صاحب الالتزام');
+ if(t.type==='debtPayment'&&Math.round(amount*100)>Math.round(liabilityBalanceForParty(t.debtParty,date)*100))return toast('السداد يتجاوز الالتزام المستحق لهذا الاسم.');
+ if(t.type==='receivablePayment'&&Math.round(amount*100)>Math.round(receivableBalanceForParty(t.debtParty,date)*100))return toast('التحصيل يتجاوز المديونية المستحقة على هذا الاسم.');
+ const photo=(t.type==='expense'||t.type==='receivableAdd')?pendingPhoto:null
  if(photo)t.proof='yes'
  state.transactions.push(t);if(!await saveState(t,photo))return;closeModal();toast('تم حفظ الحركة بنجاح');
 }
@@ -823,7 +881,7 @@ async function saveOpeningBalance(){
 async function saveReserveTarget(){state.reserveTarget=num(document.getElementById('reserveTarget').value);if(!await saveState())return;toast('تم حفظ الاحتياطي التشغيلي')}
 
 
-function exportCSV(){const rows=[['التاريخ','النوع','البيان','العائلة','التصنيف','المبلغ','طريقة الدفع','تصنيف إداري','من دفع','من طلب','الإثبات','ملاحظات']];state.transactions.forEach(t=>{let f=FAMILIES.find(x=>x.id===t.familyId);rows.push([t.date,t.type,t.description||'',f?.name||'',t.category||'',t.amount,t.paymentMode||'',t.expenseStatus||'',t.paidBy||'',t.requestedBy||'',t.proof||'',t.note||''])});const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'camel-fund-ledger-'+todayISO()+'.csv')}
+function exportCSV(){const rows=[['التاريخ','النوع','البيان','العائلة','الجهة المدينة','موعد السداد','التصنيف','المبلغ','طريقة الدفع','تصنيف إداري','من دفع','من طلب','الإثبات','ملاحظات']];state.transactions.forEach(t=>{let f=FAMILIES.find(x=>x.id===t.familyId);rows.push([t.date,t.type,t.description||'',f?.name||'',t.debtParty||'',t.dueDate||'',t.category||'',t.amount,t.paymentMode||'',t.expenseStatus||'',t.paidBy||'',t.requestedBy||'',t.proof||'',t.note||''])});const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n');downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}),'camel-fund-ledger-'+todayISO()+'.csv')}
 function downloadBlob(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 
 

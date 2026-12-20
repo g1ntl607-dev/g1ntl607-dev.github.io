@@ -176,7 +176,6 @@ button{cursor:pointer}
 <form id="localForm">
 <div class="field" id="fileField"><label for="sourceFile">ملف الصندوق</label><input type="file" id="sourceFile" accept=".json,application/json"></div>
 <div class="field"><label for="code" id="codeLabel">رمز المدير</label><input type="password" dir="ltr" id="code" required autocomplete="off" maxlength="128"></div>
-<div class="field" id="repeatField"><label for="repeatCode">تأكيد رمز المدير</label><input id="repeatCode" type="password" dir="ltr" maxlength="128" autocomplete="off"></div>
 <button class="primary" id="submitLocal" disabled>دخول</button></form>
 <p id="authHint" role="alert" style="color:#ffb4a9"></p>
 <button class="secondary" style="width:100%" id="switchMode"></button>
@@ -466,6 +465,16 @@ function pack(bytes){
  return btoa(s)
 }
 function unpack(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+// This public check gates only a new, empty local ledger.
+// Existing ledgers always require decryption with their original key.
+async function initialPinMatches(pin){
+ if(!/^[0-9]{6}$/.test(pin))return false
+ const source=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits'])
+ const result=await crypto.subtle.deriveBits({
+  name:'PBKDF2',salt:unpack('9i7NCZ+lsqzoPZneRIn6Rw=='),iterations:600000,hash:'SHA-256'
+ },source,256)
+ return pack(result)==='USrjSGgLad/X3poFaPKX/hqJDJu9PgTWIP029WzKLg8='
+}
 async function derive(pin,s){
  const source=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unpack(s),iterations:600000,hash:'SHA-256'},source,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
@@ -501,15 +510,13 @@ function setMode(next){
  mode=next
  const viewer=mode==='family',restore=mode==='restore',fresh=mode==='new'
  elById('localForm').reset()
- elById('status').textContent=viewer?'عرض نسخة العائلة':restore?'استعادة الصندوق':fresh?'إنشاء صندوق على هذا الجهاز':'دخول المدير'
- elById('info').textContent=viewer?'اختر نسخة المشاهدة التي أرسلها المدير وأدخل رمزها. تعرض النسخة البيانات وقت إرسالها فقط.':restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'عيّن رمزًا من ٦ أرقام أو أكثر. الحفظ في هذا المتصفح فقط. احتفظ بالرمز ونزّل نسخة احتياطية قبل مسح بيانات المتصفح.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
+ elById('status').textContent=viewer?'عرض نسخة العائلة':restore?'استعادة الصندوق':'دخول المدير'
+ elById('info').textContent=viewer?'اختر نسخة المشاهدة التي أرسلها المدير وأدخل رمزها. تعرض النسخة البيانات وقت إرسالها فقط.':restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'لا يوجد سجل محفوظ في هذا المتصفح. بعد الدخول يبدأ الصندوق فارغًا. لاسترجاع بياناتك اختر استعادة نسخة احتياطية.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
  elById('fileField').style.display=viewer||restore?'':'none'
  elById('sourceFile').required=viewer||restore
- elById('repeatField').style.display=fresh?'':'none'
- elById('repeatCode').required=fresh
- elById('codeLabel').textContent=viewer?'رمز النسخة من المدير':fresh?'رمز المدير الجديد':'رمز المدير'
- for(const id of ['code','repeatCode'])elById(id).inputMode=viewer?'text':'numeric'
- elById('submitLocal').textContent=viewer?'فتح النسخة':restore?'استعادة النسخة':fresh?'حفظ الرمز والدخول':'دخول'
+ elById('codeLabel').textContent=viewer?'رمز النسخة من المدير':'رمز المدير'
+ elById('code').inputMode=viewer?'text':'numeric'
+ elById('submitLocal').textContent=viewer?'فتح النسخة':restore?'استعادة النسخة':'دخول'
  elById('submitLocal').disabled=false
  elById('switchMode').textContent=viewer||restore?'دخول المدير':'فتح نسخة العائلة'
  elById('switchMode').onclick=()=>setMode(viewer||restore?(stored?'login':'new'):'family')
@@ -532,11 +539,14 @@ async function initLocal(){
 elById('localForm').onsubmit=async event=>{
  event.preventDefault()
  const hint=elById('authHint'),pin=pinValue('code'),viewer=mode==='family',fresh=mode==='new',restore=mode==='restore'
- if(fresh&&!/^[0-9]{6,128}$/.test(pin)){hint.textContent='اختر ستة أرقام على الأقل';return}
- if(fresh&&pin!==pinValue('repeatCode')){hint.textContent='الرمزان غير متطابقين';return}
  elById('gate').inert=true
  hint.textContent='جاري الفتح…'
  try{
+  if(fresh&&!await initialPinMatches(pin)){
+   hint.textContent='رمز المدير غير صحيح'
+   elById('code').value=''
+   return
+  }
   const file=viewer||restore?JSON.parse(await elById('sourceFile').files[0].text()):stored
   const s=fresh?pack(randomBytes(16)):file.salt
   const key=await derive(pin,s)
@@ -553,7 +563,7 @@ elById('localForm').onsubmit=async event=>{
   elById('reserveTarget').value=state.reserveTarget||0
   if(viewer)elById('snapshotTime').textContent='نسخة مشاهدة بتاريخ '+new Date(data.snapshotAt).toLocaleString('ar-SA')+' · لا تتحدث تلقائيًا'
   renderAll();window.scrollTo(0,0)
- }catch(e){hint.textContent=e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
+ }catch(e){hint.textContent=e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':mode==='login'?'تعذّر فتح السجل. أدخل الرمز الذي كان مستخدمًا عند حفظه.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
  finally{elById('gate').inert=false}
 }
 async function saveState(tx,photo){

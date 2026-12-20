@@ -203,7 +203,10 @@ button{cursor:pointer}
         <div class="card-head"><h2>مديونيات لصالح الصندوق</h2><span class="small-tag">بيع آجل ومستحقات</span></div>
         <div class="stat-line"><span>إجمالي المبلغ المستحق</span><strong class="gold" id="homeReceivableTotal">٠ ر.س</strong></div>
         <div id="homeReceivableRows"></div>
-        <button class="secondary edit" style="width:100%;margin-top:12px" onclick="openModal('receivableAdd')">＋ تسجيل مديونية / بيع آجل</button>
+        <div class="form-grid edit" style="margin-top:12px">
+          <button class="secondary" onclick="openModal('receivableAdd')">＋ تسجيل مديونية / بيع آجل</button>
+          <button class="secondary" onclick="openModal('payment');elById('direction').value='receivablePayment';setModalType('payment')">✓ تحصيل مديونية</button>
+        </div>
       </section>
 
       <section class="card">
@@ -641,9 +644,9 @@ function totals(k){
   if(t.type==='receivableAdd')receivableSales+=num(t.amount);
   if(t.type==='receivablePayment')receivableCollections+=num(t.amount);
  });
- return {contrib,other,expenses,cashExpenses,debtPayments,creditExpenses,receivableSales,receivableCollections,net:contrib+other+receivableCollections-expenses,ts};
+ return {contrib,other,expenses,cashExpenses,debtPayments,creditExpenses,receivableSales,receivableCollections,net:contrib+other-expenses,ts};
 }
-function monthShortage(k){let t=totals(k);return Math.max(0,Math.round((t.expenses-t.contrib-t.other-t.receivableCollections)*100))/100}
+function monthShortage(k){let t=totals(k);return Math.max(0,Math.round((t.expenses-t.contrib)*100))/100}
 function familyDue(k,id){let h=Math.round(monthShortage(addMonths(k,-1))*100),i=FAMILIES.findIndex(f=>f.id===id);return num(state.baseDue[id])+(Math.floor(h/3)+(i<h%3?1:0))/100}
 function familyPaid(k,id){return monthTransactions(k).filter(t=>t.type==='contribution'&&t.familyId===id).reduce((s,t)=>s+num(t.amount),0)}
 function cashAt(k){

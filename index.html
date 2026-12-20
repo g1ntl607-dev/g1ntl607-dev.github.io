@@ -435,11 +435,160 @@ const pill=document.querySelector('.top-pill')
 let accessKey=''
 function loginFund(){accessKey=document.getElementById('code').value.trim();refresh()}
 let ownerMode=false
-function ownerLoginStart(){
- location.assign("https://app-zhi4np.v2.appdeploy.ai/?manager=1")
+const authOrigin='https://app-zhi4np.v2.appdeploy.ai'
+let authTab,verified=false
+const pending=new Map()
+const managerView=new URLSearchParams(location.search).get('manager')==='1'
+if(managerView){
+ elById('gate').querySelector('form').style.display='none'
+ elById('status').textContent='دخول مدير الصندوق'
+ elById('ownerLogin').textContent='متابعة بحساب المدير'
+ elById('authHint').textContent='أكّد حسابك في نافذة التحقق، ثم ارجع هنا لإدخال رمز المدير.'
+ const back=document.createElement('a')
+ back.href='./'
+ back.textContent='رجوع لدخول العوائل'
+ back.style='display:block;text-align:center;color:var(--gold2);padding:12px'
+ elById('gate').append(back)
 }
-function exitFund(){location.reload()}
+function ownerLoginStart(){
+ if(!managerView){location.assign('?manager=1');return}
+ authTab=window.open(authOrigin+'/?manager=1&github=1','_blank')
+ elById('authHint').textContent=authTab?'اترك نافذة التحقق مفتوحة بعد تأكيد حسابك. إذا انقطع الاتصال اضغط متابعة مرة أخرى.':'اسمح بفتح نافذة التحقق في المتصفح ثم أعد المحاولة.'
+}
+function exitFund(){
+ if(verified && authTab && !authTab.closed)
+  authTab.postMessage({kind:'fund-request',id:'logout',payload:{action:'disconnect'}},authOrigin)
+ location.replace('./')
+}
+function callOwner(payload){
+ return new Promise((resolve,reject)=>{
+  if(!verified||!authTab||authTab.closed)return reject(Error('Disconnected'))
+  const id=crypto.randomUUID()
+  const timer=setTimeout(()=>{pending.delete(id);reject(Error('Timeout'))},35000)
+  pending.set(id,reply=>{clearTimeout(timer);resolve({data:reply})})
+  authTab.postMessage({kind:'fund-request',id,payload},authOrigin)
+ })
+}
+window.addEventListener('message',async event=>{
+ if(!managerView||!authTab||event.source!==authTab||event.origin!==authOrigin)return
+ const msg=event.data
+ if(msg?.kind==='fund-ready'&&!verified){
+  verified=true
+  try{await showOwnerPin()}catch{
+   elById('authHint').textContent='تعذر التحقق. حدّث الصفحة وحاول مجددًا.'
+  }
+ }else if(msg?.kind==='fund-response'&&pending.has(msg.id)){
+  pending.get(msg.id)(msg.reply)
+  pending.delete(msg.id)
+ }
+})
+async function showOwnerPin(){
+ const gate=elById('gate')
+ const leave=elById('ownerLogin')
+ leave.textContent='خروج'
+ leave.onclick=exitFund
+ const hint=elById('authHint')
+ hint.textContent='اترك نافذة التحقق مفتوحة خلال استخدام الصندوق.'
+ setInterval(()=>{if(authTab.closed)location.replace('?manager=1')},1500)
+        const form = document.createElement('form');
+        form.innerHTML = `
+          <div class="field"><label for="ownerPin">رمز المدير من ٦ أرقام</label>
+          <input id="ownerPin" dir="ltr" type="password" inputmode="numeric" maxlength="6" required autocomplete="off"></div>
+          <div id="pinRepeat" class="field"><label for="ownerRepeat">أعد إدخال الرمز</label>
+          <input id="ownerRepeat" dir="ltr" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+          <button class="primary" type="submit">دخول المدير</button>`;
+        const {data:info} = await callOwner({action:'pinStatus'});
+        if(info.status!==200)throw Error();
+        const setup = info.value.setup;
+        gate.insertBefore(form,leave);
+        elById('status').textContent = setup ? 'تعيين رمز المدير' : 'فتح حساب المدير';
+        elById('pinRepeat').hidden = !setup;
+        if(!setup)elById('pinRepeat').style.display='none';
+        const submit = form.querySelector('button');
+        if(setup) submit.textContent = 'حفظ الرمز والدخول';
+        const digits = id => elById(id).value.replace(/[٠-٩]/g, n=>String(n.charCodeAt(0)-1632));
+        form.onsubmit = async event=>{
+          event.preventDefault();
+          if(submit.disabled)return;
+          const pin = digits('ownerPin');
+          if(!/^[0-9]{6}$/.test(pin)){
+            hint.textContent='أدخل ستة أرقام';return;
+          }
+          if(setup && pin!==digits('ownerRepeat')){
+            hint.textContent='الرمزان غير متطابقين';return;
+          }
+          submit.disabled=true;
+          try{
+            const {data} = await callOwner({action:'unlock',pin,setup});
+            form.reset();
+            if(data.status!==200){
+              hint.textContent=data.status===429?'توقّف الدخول مؤقتًا. حاول بعد خمس دقائق.':
+                data.status===401?'رمز المدير غير صحيح': 'حدّث الصفحة وحاول مرة أخرى';
+              return;
+            }
+            
+            await openManager();
+          }catch{hint.textContent='تعذّر الاتصال. حدّث الصفحة وحاول مرة أخرى.'}
+          finally{submit.disabled=false}
+        };
+      }
+      
+      async function openManager(){
+        ownerMode = true;
+        accessKey = 'owner';
+        await refresh();
+        if (!admin) {
+          ownerMode = false;
+          accessKey = '';
+          return;
+        }
+        elById('codePanel').hidden = false;
+        for (const f of FAMILIES) {
+          const btn = document.createElement('button');
+          btn.className = 'secondary';
+          btn.style = 'width:100%;margin:6px 0';
+          btn.textContent = 'إصدار رمز ' + f.name;
+          btn.onclick = async () => {
+            if (
+              !confirm(
+                'إصدار رمز مشاهدة جديد لعائلة ' +
+                  f.name +
+                  ' وإلغاء رمزها السابق؟'
+              )
+            )
+              return;
+            btn.disabled = true;
+            try {
+              const res = await requestLedger('issue', { id: f.id });
+              if (!res.ok) throw Error();
+              elById('keyLabel').textContent = 'رمز ' + f.name;
+              elById('newKey').value = (await res.json()).key;
+              elById('issued').hidden = false;
+            } catch {
+              toast('تعذر إصدار الرمز');
+            } finally {
+              btn.disabled = false;
+            }
+          };
+          elById('familyKeys').append(btn);
+        }
+      }
+      async function copyKey() {
+        const input = elById('newKey');
+        input.select();
+        try {
+          await navigator.clipboard.writeText(input.value);
+          toast('تم نسخ الرمز');
+        } catch {
+          toast('اختر نسخ من القائمة');
+        }
+      }
+
 async function requestLedger(action,fields={}){
+ if(ownerMode){
+  const {data}=await callOwner({...fields,action})
+  return {ok:data.status===200,status:data.status,json:async()=>data.value}
+ }
  if(!['read','receipt'].includes(action))throw Error('Read only')
  const res=await fetch("https://api-v2.appdeploy.ai/app/app-zhi4np/api/ledger",{
  method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...fields,action,key:accessKey}),credentials:"omit",cache:"no-store",redirect:"error"
@@ -458,7 +607,7 @@ async function refresh(){
  if(!res.ok)throw Error()
  let x=await res.json();FAMILIES=x.families
  document.getElementById('code').value=''
- admin=false
+ admin=ownerMode && x.admin===true
  document.body.className=admin?'manager':'reader'
  document.getElementById('gate').hidden=true
  pill.textContent=admin?'مدير الصندوق':'مشاهدة فقط'

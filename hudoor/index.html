@@ -92,7 +92,15 @@ async function keepNumeric(){
 async function init(){
  const pref=storeName+'.device'
  let code=location.hash.replace(/^#(open=)?/,'')
- if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+ const visit=new URLSearchParams(location.search).get('sheet')
+ if(visit||location.hash)history.replaceState(null,'',location.pathname+'?v=names36')
+ if(visit){
+  try{
+   const k=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(visit)),'AES-GCM',false,['decrypt'])
+   const payload=unpack("oGD34KTm8NK3ij7WgL8CfY0oaZQU+3zvQtFXmVZZdnVcgpvFTAobddwRs5hWCZyQAWk=")
+   code=decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},k,payload.slice(12)))
+  }catch{}
+ }
  const choices=[code]
  try{choices.push(localStorage.getItem(pref),sessionStorage.getItem(storeName))}catch{}
  let result

@@ -39,6 +39,7 @@ dialog::backdrop{background:#0d273880}dialog{max-height:88dvh;overflow:auto}
 <div id="error" role="alert"></div>
 <main id="main" hidden>
 <nav><div class="flex"><button data-p="0">الغلاف</button><button data-p="1">كشف ١</button><button data-p="2">كشف ٢</button><button id="past">السجلات</button></div></nav>
+<div id="roster" hidden style="margin:10px auto 0;text-align:center;max-width:815px"><button id="showNames" class="blue" style="margin:auto;width:95%">إظهار أسماء الطلاب</button><input type="file" id="file" accept=".pdf,application/pdf" hidden><small id="help">اختر ملف كشف الأسماء من جهازك مرة واحدة</small></div>
 <div id="tools" class="flex"><button id="zoom">تكبير</button><button id="mass">تحضير جماعي</button></div>
 <div id="scroll"><div id="sheet"><canvas id="view" width="1488" height="2105"></canvas><label id="date">تاريخ التحضير<span id="chosen"></span><input type="date" id="start" aria-label="تاريخ التحضير"></label><div id="hits"></div></div></div>
 <p id="tip"></p>
@@ -57,6 +58,37 @@ async function decrypt(v){
 }
 
 let full=false
+const wrappers=["uL8z3jd/qAMeNkpblL/PRVTMwgHb6IjCIaRxOK8c8guneeqg+KPK0U0E34VFTIaq6Z8=", "KZYw8b0Wyi1L2W7/Zp0HxTvbYnqcmFH0Aij5uow+3OrNSbtRfNWg8pQYUwHZnR7WoM4="]
+$('showNames').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value=''
+ $('help').textContent='جارٍ قراءة الكشف على جهازك…'
+ try{
+  if(file.size>5000000)throw Error()
+  const fkey=await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',await file.arrayBuffer()),'AES-GCM',false,['decrypt'])
+  let access=''
+  for(const w of wrappers){
+   try{const r=unpack(w);access=decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:r.slice(0,12)},fkey,r.slice(12)));break}catch{}
+  }
+  if(!access)throw Error()
+  if(!await save()){ $('help').textContent='تعذّر حفظ التحضير الحالي. احفظ نسخة قبل المتابعة.';return }
+  localStorage.setItem('hudoor.36.v3.device',access)
+  location.reload()
+ }catch{$('help').textContent='اختر ملف كشف الأسماء الأصلي من الملفات، دون تعديله.'}
+}
+async function keepNumeric(){
+ const nk='hudoor.numeric.v1',old=localStorage.getItem(nk),sk=localStorage.getItem('hudoor.local.key')
+ if(!old||!sk||localStorage.getItem('hudoor.migrated')===old)return
+ const k=await crypto.subtle.importKey('raw',unpack(sk),'AES-GCM',false,['decrypt']),v=unpack(old)
+ const draft=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:v.slice(0,12)},k,v.slice(12))))
+ const filled=b=>Object.keys(b.marks).length||Object.keys(b.notes).length
+ if(filled(draft.current)||!raw){
+  if(filled(data.current))data.history.unshift(data.current)
+  data.current=draft.current
+ }
+ data.history=data.history.concat(draft.history)
+ if(await save())localStorage.setItem('hudoor.migrated',old)
+}
 async function init(){
  const pref=storeName+'.device'
  let code=location.hash.replace(/^#(open=)?/,'')
@@ -82,7 +114,9 @@ async function init(){
  names=result[1];coords=result[2]
  imgs=await Promise.all(result[0].map(async src=>{let img=new Image();img.src=src;await img.decode();return img}))
  raw=localStorage.getItem(storeName);data=raw?await decrypt(raw):{current:empty(),history:[]}
- record=data.current;$('main').hidden=false;display(0);message()
+ if(full){try{await keepNumeric()}catch{$('error').textContent='تعذّر نقل كشف الأرقام. النسخة السابقة ما زالت محفوظة.'}}
+ $('roster').hidden=full
+ record=data.current;$('main').hidden=false;display(full?1:0);message()
 }
 function message(){
  $('status').className=stored?'':'red'
@@ -131,7 +165,7 @@ function display(p){
  page=p;document.querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('active',+b.dataset.p===p))
  $('date').hidden=p!==0;$('start').value=record.date;$('chosen').textContent=fmt(record.date)
  $('tip').textContent=p?'اضغط خانة اليوم لاختيار ✓ أو ✗، أو خانة الملاحظات لتسجيل التأخير.':'اختر التاريخ من أعلى الغلاف ثم افتح كشف ١ أو كشف ٢.'
- if(!full)$('tip').textContent='الكشف العام يعرض أرقام الطلاب فقط.';draw($('view'),p,record)
+ if(!full)$('tip').textContent='لإظهار الأسماء اختر كشف الأسماء أو ملف الغياب الأصلي من جهازك.';draw($('view'),p,record)
  $('hits').replaceChildren()
  function hit(x,t,w,h,desc,act){
   let el=document.createElement('button');el.className='hot';el.setAttribute('aria-label',desc);el.style.cssText='left:'+x/5.9532+'%;top:'+t/8.4192+'%;width:'+w/5.9532+'%;height:'+h/8.4192+'%';el.onclick=act;$('hits').append(el)

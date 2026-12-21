@@ -36,7 +36,7 @@ dialog::backdrop{background:#0d273880}dialog{max-height:88dvh;overflow:auto}
 @media(max-width:540px){dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}footer button{font-size:14px}nav button{font-size:13px}}
 @media(max-height:520px){nav,footer{position:static}#main{padding-bottom:10px}}
 </style></head><body>
-<section id="gate"><h1>فتح سجل التحضير</h1><p>ألصق رمز الكشف الخاص لعرض أسماء الطلاب على جهازك.</p>
+<section id="gate"><h1>فتح سجل التحضير</h1><p>افتح رابطك الخاص أو ألصق رمز الكشف مرة واحدة. استخدم «قفل السجل» لإلغاء الفتح التلقائي على هذا الجهاز.</p>
 <input id="code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="رمز الكشف"><button id="unlock" class="blue">فتح الكشف</button><small id="error" role="alert"></small></section>
 <main id="main" hidden>
 <nav><div class="flex"><button data-p="0">الغلاف</button><button data-p="1">كشف ١</button><button data-p="2">كشف ٢</button><button id="past">السجلات</button></div></nav>
@@ -68,7 +68,8 @@ async function unlock(){
  try{raw=localStorage.getItem(storeName);data=raw?await decrypt(raw):{current:empty(),history:[]}}
  catch{$('error').textContent='تعذر قراءة البيانات المحفوظة. افتح السجل في المتصفح الذي استخدمته سابقًا.';$('unlock').disabled=false;return}
  record=data.current;$('code').value='';$('gate').hidden=true;$('main').hidden=false
- try{sessionStorage.setItem(storeName,code)}catch{}
+ try{localStorage.setItem(storeName+'.device',code);sessionStorage.removeItem(storeName)}catch{}
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
  display(0);message()
 }
 $('unlock').onclick=unlock;$('code').onkeydown=e=>{if(e.key==='Enter'&&!$('unlock').disabled)unlock()}
@@ -89,7 +90,7 @@ function save(){
  message();return stored
  });return queue
 }
-$('lock').onclick=async()=>{await queue;if(!stored&&!confirm('قد تفقد تغييرات غير محفوظة. قفل السجل؟'))return;try{sessionStorage.removeItem(storeName)}catch{}location.reload()}
+$('lock').onclick=async()=>{await queue;if(!stored&&!confirm('قد تفقد تغييرات غير محفوظة. قفل السجل؟'))return;try{localStorage.removeItem(storeName+'.device');sessionStorage.removeItem(storeName)}catch{}location.reload()}
 function popup(title,html){$('title').textContent=title;$('body').innerHTML=html;if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0}
 function closeBox(){$('modal').close()}
 $('close').onclick=closeBox
@@ -220,11 +221,14 @@ function report(b){
  const name='سجل_التحضير_'+b.date+'.pdf',blob=pdf(b),file=new File([blob],name,{type:'application/pdf'})
  if(lastURL)URL.revokeObjectURL(lastURL);lastURL=URL.createObjectURL(blob)
  let share=navigator.canShare?.({files:[file]})
- $('body').innerHTML='<p>تاريخ التحضير '+fmt(b.date)+'</p>'+(share?'<button id="send" class="blue">مشاركة أو حفظ في الملفات</button>':'')+'<a id="download">تنزيل PDF</a><a id="openPDF" target="_blank" rel="noopener">معاينة وطباعة</a><small>شارك ملف PDF مع الوكيل واحتفظ برمز الكشف لنفسك.</small>'
+ $('body').innerHTML='<p>تاريخ التحضير '+fmt(b.date)+'</p>'+(share?'<button id="send" class="blue">مشاركة أو حفظ في الملفات</button>':'')+'<a id="download">تنزيل PDF</a><a id="openPDF" target="_blank" rel="noopener">معاينة وطباعة</a><small>شارك ملف PDF مع الوكيل واحتفظ برابط الفتح لنفسك.</small>'
  $('download').href=$('openPDF').href=lastURL;$('download').download=name
  if(share)$('send').onclick=async()=>{try{await navigator.share({files:[file]})}catch(e){if(e.name!=='AbortError')alert('نزّل الملف ثم شاركه من تطبيق الملفات.')}}
  }catch{popup('تعذّر تجهيز الملف','<p>جرّب فتح الرابط من Safari.</p>')}
 }
 $('save').onclick=()=>report(record)
-try{let code=sessionStorage.getItem(storeName);if(code){$('code').value=code;unlock()}}catch{}
+try{
+const code=location.hash.slice(1)||localStorage.getItem(storeName+'.device')||sessionStorage.getItem(storeName)
+if(code){$('code').value=code;unlock()}
+}catch{}
 </script></body></html>

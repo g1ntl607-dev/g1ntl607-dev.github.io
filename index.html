@@ -195,8 +195,14 @@ button{cursor:pointer}
 <section id="gate" class="card">
 <h2 id="status">صندوق ال بقيران</h2>
 <p class="footer-note" id="info"></p>
+<details id="pastePanel" hidden style="margin:12px 0">
+<summary style="color:#e5c47c;cursor:pointer">لصق رابط العائلة داخل التطبيق</summary>
+<form id="pasteForm">
+<div class="field"><label for="familyURL">رابط المشاركة من المدير</label><input id="familyURL" type="url" dir="ltr" autocomplete="off" required></div>
+<button class="secondary" type="submit">فتح الرابط</button>
+</form></details>
 <form id="localForm">
-<div class="field" id="fileField"><label for="sourceFile">ملف الصندوق</label><input type="file" id="sourceFile" accept=".json,application/json"></div>
+<div class="field" id="fileField" style="display:none"><label for="sourceFile">نسخة المدير الاحتياطية</label><input type="file" id="sourceFile" accept=".json,application/json"></div>
 <div class="field"><label for="code" id="codeLabel">رمز المدير</label><input type="password" dir="ltr" id="code" required autocomplete="off" maxlength="128"></div>
 <button class="primary" id="submitLocal" disabled>دخول</button></form>
 <p id="authHint" role="alert" style="color:#ffb4a9"></p>
@@ -210,7 +216,7 @@ button{cursor:pointer}
 </details>
 <script>
 if(navigator.standalone)document.getElementById('installFund').hidden=true
-document.getElementById('installNote').textContent=new URLSearchParams(location.search).get('family')==='1'?'الأيقونة تفتح نسخة العائلة. احتفظ بملف المشاهدة ورمزه.':'الأيقونة تفتح دخول المدير. احفظ نسخة احتياطية قبل التثبيت، فقد تحتاج إلى استعادتها عند فتح التطبيق أول مرة.'
+document.getElementById('installNote').textContent=new URLSearchParams(location.search).get('family')==='1'?'الأيقونة تفتح نسخة العائلة. افتح آخر رابط أرسله المدير على هذا الجهاز قبل استخدام الأيقونة.':'الأيقونة تفتح دخول المدير. احفظ نسخة احتياطية قبل التثبيت، فقد تحتاج إلى استعادتها عند فتح التطبيق أول مرة.'
 </script>
 </section><main><p class="footer-note" id="snapshotTime"></p>
     <section id="homeView" class="view active">
@@ -305,7 +311,7 @@ document.getElementById('installNote').textContent=new URLSearchParams(location.
         </div>
         <div id="recordsList"></div>
       </div>
-<div class="footer-note">التغييرات تظهر لجميع العوائل. يستطيع المدير وحده تصحيح السجل.</div>
+<div class="footer-note">تظهر التغييرات عند مشاركة رابط جديد. يستطيع المدير وحده تصحيح السجل.</div>
     </section>
 
     <section id="familiesView" class="view">
@@ -347,17 +353,12 @@ document.getElementById('installNote').textContent=new URLSearchParams(location.
       </div>
       <div class="card">
 <div class="edit" id="codePanel">
-<h2>مشاركة نسخة مع العوائل</h2>
-<p class="footer-note">نسخة للمشاهدة حتى وقت إنشائها. أرسل نسخة جديدة بعد كل تحديث. لا يمكن سحب النسخ بعد إرسالها.</p>
-<label><input type="checkbox" style="width:auto" id="includePhotos"> تضمين صور الفواتير</label>
-<button id="prepareCopy" class="primary" style="margin:12px 0" onclick="makeCopy()">تجهيز نسخة العائلة</button>
+<h2>رابط العائلة</h2>
+<p class="footer-note">أنشئ رابطًا مشفّرًا للمشاهدة بالرمز الثابت. أرسل رابطًا جديدًا بعد كل تحديث. الروابط القديمة تظل صالحة لنسخها. صور الفواتير غير مضمّنة.</p>
+<button id="prepareCopy" class="primary" style="margin:12px 0" onclick="makeCopy()">إنشاء رابط العائلة</button>
 <div hidden id="issued">
-<button class="primary" onclick="if(shareFile)downloadCopy(shareFile,'Family')">تنزيل ملف العائلة</button>
-<p>أرسل الملف ورابط العوائل، ثم أرسل الرمز بشكل منفصل.</p>
-<input id="newKey" dir="ltr" readonly onclick="this.select()" style="width:100%;text-align:center;font-size:18px;padding:12px">
-<button class="secondary" onclick="copyKey()">نسخ الرمز</button>
-<button class="secondary" onclick="copyFamilyLink()">نسخ رابط العوائل</button>
-<p class="footer-note">احفظ الرمز قبل مغادرة الإعدادات.</p></div>
+<button class="secondary" onclick="copyFamilyLink()">نسخ رابط العائلة</button>
+<p class="footer-note">أرسل الرمز بشكل منفصل. تأكد أن الرابط وصل كاملًا.</p></div>
 <hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
 <h2>نسخة المدير الاحتياطية</h2>
 <p class="footer-note">تشمل الفواتير وتفتح برمز المدير. احتفظ بها لنفسك. مسح بيانات المتصفح يحذف السجل المحلي.</p>
@@ -534,6 +535,9 @@ async function seal(data,kind,key,s){
 async function decrypt(file,key,kind){
  if(file.v!==1||file.kind!==kind)throw Error()
  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(file.iv),additionalData:enc.encode('baqiran-1-'+kind)},key,unpack(file.payload))
+ return validateLedger(bytes)
+}
+function validateLedger(bytes){
  const x=JSON.parse(new TextDecoder().decode(bytes))
  if(!Array.isArray(x.transactions)||!x.baseDue||!Number.isFinite(x.openingBalance)||x.transactions.some(t=>!t||!(/^[a-zA-Z0-9]+$/).test(t.id)||!Number.isFinite(t.amount)||typeof t.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(t.date)))throw Error()
  return x
@@ -556,15 +560,17 @@ function exitFund(){location.replace(location.pathname+(admin?'?manager=1':'?fam
 function setMode(next){
  mode=next
  const viewer=mode==='family',restore=mode==='restore',fresh=mode==='new'
+ elById('pastePanel').hidden=!viewer
+ elById('pastePanel').open=viewer&&!familyPacket()
  elById('localForm').reset()
  elById('status').textContent=viewer?'عرض نسخة العائلة':restore?'استعادة الصندوق':'دخول المدير'
- elById('info').textContent=viewer?'اختر نسخة المشاهدة التي أرسلها المدير وأدخل رمزها. تعرض النسخة البيانات وقت إرسالها فقط.':restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'لا يوجد سجل محفوظ في هذا المتصفح. بعد الدخول يبدأ الصندوق فارغًا. لاسترجاع بياناتك اختر استعادة نسخة احتياطية.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
- elById('fileField').style.display=viewer||restore?'':'none'
- elById('sourceFile').required=viewer||restore
- elById('codeLabel').textContent=viewer?'رمز النسخة من المدير':'رمز المدير'
+ elById('info').textContent=viewer?(familyPacket()?'أدخل رمز العائلة لعرض النسخة. للتحديث افتح أحدث رابط من المدير.':'افتح رابط المشاركة الذي أرسله المدير أولًا. الرابط العام لا يحتوي على بيانات.'):restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'لا يوجد سجل محفوظ في هذا المتصفح. بعد الدخول يبدأ الصندوق فارغًا. لاسترجاع بياناتك اختر استعادة نسخة احتياطية.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
+ elById('fileField').style.display=restore?'':'none'
+ elById('sourceFile').required=restore
+ elById('codeLabel').textContent=viewer?'رمز العائلة':'رمز المدير'
  elById('code').inputMode=viewer?'text':'numeric'
  elById('submitLocal').textContent=viewer?'فتح النسخة':restore?'استعادة النسخة':'دخول'
- elById('submitLocal').disabled=false
+ elById('submitLocal').disabled=viewer&&!familyPacket()
  elById('switchMode').textContent=viewer||restore?'دخول المدير':'فتح نسخة العائلة'
  elById('switchMode').onclick=()=>setMode(viewer||restore?(stored?'login':'new'):'family')
  elById('restore').hidden=restore||viewer
@@ -594,10 +600,13 @@ elById('localForm').onsubmit=async event=>{
    elById('code').value=''
    return
   }
-  const file=viewer||restore?JSON.parse(await elById('sourceFile').files[0].text()):stored
-  const s=fresh?pack(randomBytes(16)):file.salt
-  const key=await derive(pin,s)
-  const data=fresh?defaultState():await decrypt(file,key,viewer?'family':'manager')
+  const file=restore?JSON.parse(await elById('sourceFile').files[0].text()):stored
+  const s=viewer?null:fresh?pack(randomBytes(16)):file.salt
+  const key=viewer?null:await derive(pin,s)
+  const data=viewer?await readFamily(pin):fresh?defaultState():await decrypt(file,key,'manager')
+  if(viewer&&location.hash.startsWith('#f1.')){
+   try{localStorage.setItem('baqiran-family-link',location.hash.slice(4))}catch{}
+  }
   if(restore&&stored&&!confirm('استبدال سجل هذا الجهاز بالنسخة الاحتياطية؟ نزّل نسخة من السجل الحالي أولًا إذا كنت تحتاجها.')){hint.textContent='تم إلغاء الاستعادة';return}
   if(fresh||restore)stored=await vault(await seal(data,'manager',key,s))
   state=data;last=JSON.stringify(state);admin=!viewer
@@ -610,7 +619,7 @@ elById('localForm').onsubmit=async event=>{
   elById('reserveTarget').value=state.reserveTarget||0
   if(viewer)elById('snapshotTime').textContent='نسخة مشاهدة بتاريخ '+new Date(data.snapshotAt).toLocaleString('ar-SA')+' · لا تتحدث تلقائيًا'
   renderAll();window.scrollTo(0,0)
- }catch(e){hint.textContent=e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':mode==='login'?'تعذّر فتح السجل. أدخل الرمز الذي كان مستخدمًا عند حفظه.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
+ }catch(e){hint.textContent=viewer?'تحقق من رمز العائلة ومن وصول الرابط كاملًا.':e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':mode==='login'?'تعذّر فتح السجل. أدخل الرمز الذي كان مستخدمًا عند حفظه.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
  finally{elById('gate').inert=false}
 }
 async function saveState(tx,photo){
@@ -636,33 +645,76 @@ function downloadCopy(file,kind){
  downloadBlob(new Blob([JSON.stringify(file)],{type:'application/json'}),'Baqiran-'+kind+'-'+todayISO()+'.json')
 }
 function downloadPrivate(){if(admin&&stored)downloadCopy(stored,'Backup')}
-let shareFile
+// Only the public key is needed to create links. The family code unlocks the private key.
+const familyKeys={"pub":"BCzyIVONd2ViqA1hRYdXlsgS43DMcg5VwnQ30CCukUe3gvB5N5hLZj6/QeVrECao24OkdZGPpNtAFb5ful6S/rg=","salt":"IszT1nq+rHtzwBzaxMdbwA==","iv":"5dKZysA4YBsNzqLt","box":"YDfpfiPG6Opj5emwt/KEjAatT8Bs4BbTN1mcKtkDr66VLeZpx863TSkDbir/KgC5IasqCKWak8N8GWpziHJonMydYpQ2se4y6wNA/Ag1mZAVi72asg9RkAi6jPff527bbzlXNp/yQl/4JzievLQLIu1FFeYgI2htwIXE2j5/bjrJ6qDoghOrFATRbPlCvWotmj1O5YAusqazGw=="}
+const curve={name:'ECDH',namedCurve:'P-256'}
+let familyLink=''
+function familyPacket(){
+ if(location.hash.startsWith('#f1.'))return location.hash.slice(4)
+ try{return localStorage.getItem('baqiran-family-link')}catch{return null}
+}
+async function linkKey(privateKey,publicBytes,usage){
+ const pub=await crypto.subtle.importKey('raw',publicBytes,curve,false,[])
+ return crypto.subtle.deriveKey({name:'ECDH',public:pub},privateKey,{name:'AES-GCM',length:256},false,[usage])
+}
+async function streamBytes(bytes,stream){
+ const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader()
+ const chunks=[]
+ let total=0
+ for(;;){
+  const {value,done}=await reader.read()
+  if(done)break
+  if((total+=value.byteLength)>4000000){await reader.cancel();throw Error()}
+  chunks.push(value)
+ }
+ return new Uint8Array(await new Blob(chunks).arrayBuffer())
+}
+async function readFamily(pin){
+ const packet=familyPacket()
+ if(!packet||packet.length>120000)throw Error()
+ const bytes=unpack(packet.replaceAll('-','+').replaceAll('_','/'))
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(familyKeys.iv)},await derive(pin,familyKeys.salt),unpack(familyKeys.box))
+ const priv=await crypto.subtle.importKey('pkcs8',raw,curve,false,['deriveKey'])
+ const key=await linkKey(priv,bytes.slice(0,65),'decrypt')
+ const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(65,77),additionalData:enc.encode('baqiran-link-v1')},key,bytes.slice(77))
+ return validateLedger(await streamBytes(clear,new DecompressionStream('gzip')))
+}
 async function makeCopy(){
  if(!admin||busy)return
  const btn=elById('prepareCopy')
  btn.disabled=true
+ elById('issued').hidden=true
+ familyLink=''
  try{
-  const token=Array.from(randomBytes(10),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('')
-  const s=pack(randomBytes(16))
   const data=JSON.parse(last)
-  if(!elById('includePhotos').checked)data.transactions.forEach(t=>delete t.receipt)
+  data.transactions.forEach(t=>delete t.receipt)
   data.snapshotAt=new Date().toISOString()
-  shareFile=await seal(data,'family',await derive(token,s),s)
-  elById('newKey').value=token
+  const pair=await crypto.subtle.generateKey(curve,true,['deriveKey'])
+  const key=await linkKey(pair.privateKey,unpack(familyKeys.pub),'encrypt')
+  const iv=randomBytes(12)
+  const zipped=await streamBytes(enc.encode(JSON.stringify(data)),new CompressionStream('gzip'))
+  const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('baqiran-link-v1')},key,zipped)
+  const packet=pack(await new Blob([await crypto.subtle.exportKey('raw',pair.publicKey),iv,sealed]).arrayBuffer()).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+  if(packet.length>120000)return toast('حجم السجل أكبر من سعة الرابط')
+  familyLink=location.origin+location.pathname+'?family=1#f1.'+packet
   elById('issued').hidden=false
   elById('issued').scrollIntoView({block:'nearest'})
- }catch{toast('تعذر تجهيز النسخة')}
+ }catch{toast('تعذّر إنشاء الرابط. جرّب متصفحًا حديثًا.')}
  finally{btn.disabled=false}
 }
 async function copyFamilyLink(){
- const link=location.origin+location.pathname+'?family=1'
- try{await navigator.clipboard.writeText(link);toast('تم نسخ رابط العوائل')}catch{prompt('انسخ رابط العوائل',link)}
+ if(!admin||!familyLink)return
+ try{await navigator.clipboard.writeText(familyLink);toast('تم نسخ رابط العائلة')}catch{prompt('انسخ رابط العائلة',familyLink)}
 }
-async function copyKey(){
- const input=elById('newKey')
- input.select()
- try{await navigator.clipboard.writeText(input.value);toast('تم نسخ الرمز')}catch{toast('اختر نسخ من القائمة')}
+elById('pasteForm').onsubmit=e=>{
+ e.preventDefault()
+ try{
+  const url=new URL(elById('familyURL').value.trim())
+  if(url.origin!==location.origin||!/^#f1[.][A-Za-z0-9_-]{120,120000}$/.test(url.hash))throw Error()
+  location.replace(location.pathname+'?family=1'+url.hash)
+ }catch{elById('authHint').textContent='الصق رابط العائلة كاملًا من المدير.'}
 }
+window.addEventListener('hashchange',()=>location.reload())
 
 function num(n){return Number(n)||0}
 function monthTransactions(k){return state.transactions.filter(t=>(t.date||'').slice(0,7)===k)}
@@ -716,7 +768,7 @@ function personalAdvancesAt(k){
 }
 function allCash(){return cashAt('9999-12')}
 function showView(name){
- if(name!=='settings'){elById('issued').hidden=true;elById('newKey').value='';shareFile=null}
+ if(name!=='settings'){elById('issued').hidden=true;familyLink=''}
  elById('goHome').hidden=name==='home'
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  const el=document.getElementById(name+'View');if(el)el.classList.add('active');

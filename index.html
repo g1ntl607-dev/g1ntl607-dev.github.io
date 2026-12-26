@@ -676,7 +676,6 @@ function personalAdvancesAt(k){
 }
 function allCash(){return cashAt('9999-12')}
 function showView(name){
- if(name!=='settings'){elById('issued').hidden=true;snapshot=''}
  elById('goHome').hidden=name==='home'
  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
  const el=document.getElementById(name+'View');if(el)el.classList.add('active');

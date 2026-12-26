@@ -1,5 +1,5 @@
-const version='baqiran-ui-v3'
-const assets=['/index.html','/family.webmanifest','/manager.webmanifest','/fund-180.png','/fund-192.png','/fund-512.png']
+const version='baqiran-ui-v4'
+const assets=['/index.html','/manager.webmanifest','/fund-180.png','/fund-192.png','/fund-512.png']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(assets))))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  for(const key of await caches.keys())if(key.startsWith('baqiran-ui-')&&key!==version)await caches.delete(key)

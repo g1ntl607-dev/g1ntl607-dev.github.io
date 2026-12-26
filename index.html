@@ -13,14 +13,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <script>
 {
- const family=new URLSearchParams(location.search).get('family')==='1'
  const manifest=document.createElement('link')
  manifest.rel='manifest'
- manifest.href=family?'/family.webmanifest':'/manager.webmanifest'
+ manifest.href='/manager.webmanifest'
  document.head.append(manifest)
  const title=document.createElement('meta')
  title.name='apple-mobile-web-app-title'
- title.content=family?'صندوق العائلة':'إدارة الصندوق'
+ title.content='إدارة الصندوق'
  document.head.append(title)
  if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('/fund-sw.js').catch(console.warn)
 }
@@ -200,7 +199,6 @@ button{cursor:pointer}
 <div class="field"><label for="code" id="codeLabel">رمز المدير</label><input type="password" dir="ltr" id="code" required autocomplete="off" maxlength="128"></div>
 <button class="primary" id="submitLocal" disabled>دخول</button></form>
 <p id="authHint" role="alert" style="color:#ffb4a9"></p>
-<button class="secondary" style="width:100%" id="switchMode"></button>
 <button class="text-btn" id="restore" style="margin-top:14px">استعادة نسخة احتياطية على هذا الجهاز</button>
 <details id="installFund">
 <summary>تثبيت الصندوق على الجوال</summary>
@@ -210,7 +208,7 @@ button{cursor:pointer}
 </details>
 <script>
 if(navigator.standalone)document.getElementById('installFund').hidden=true
-document.getElementById('installNote').textContent=new URLSearchParams(location.search).get('family')==='1'?'الأيقونة تفتح نسخة العائلة. ':'الأيقونة تفتح دخول المدير. احفظ نسخة احتياطية قبل التثبيت، فقد تحتاج إلى استعادتها عند فتح التطبيق أول مرة.'
+document.getElementById('installNote').textContent='الأيقونة تفتح دخول المدير. احفظ نسخة احتياطية قبل التثبيت، فقد تحتاج إلى استعادتها عند فتح التطبيق أول مرة.'
 </script>
 </section><main><p class="footer-note" id="snapshotTime"></p>
     <section id="homeView" class="view active">
@@ -305,7 +303,7 @@ document.getElementById('installNote').textContent=new URLSearchParams(location.
         </div>
         <div id="recordsList"></div>
       </div>
-<div class="footer-note">تظهر التغييرات بعد تحديث نسخة العائلة. يستطيع المدير وحده تصحيح السجل.</div>
+<div class="footer-note">السجل محفوظ محليًا على جهاز المدير. يستطيع المدير وحده تصحيح الحركات.</div>
     </section>
 
     <section id="familiesView" class="view">
@@ -346,24 +344,15 @@ document.getElementById('installNote').textContent=new URLSearchParams(location.
         <div class="notice">يعرض النظام مقدار النقص عن الاحتياطي كلما انخفض الرصيد المتاح. تحديد المبلغ المناسب قرار إداري يعتمد على متوسط مصروفات التشغيل ومدة الانتظار بين الدفعات.</div>
       </div>
       <div class="card">
-<div class="edit" id="codePanel">
-<h2>تحديث نسخة العائلة</h2>
-<p class="footer-note">اضغط لتحديث نسخة المشاهدة على جهازك بدون صور الفواتير. للأجهزة الأخرى، يمكنك نشر النسخة المشفّرة على GitHub. سيبقى النص المشفّر في سجل التعديلات العام.</p>
-<button id="prepareCopy" class="primary" onclick="makeCopy()">تحديث نسخة العائلة</button>
-<div hidden id="issued">
-<p class="footer-note">تم التحديث على هذا الجهاز. للنشر انسخ النص المشفّر، ثم استبدل محتوى الملف في GitHub واحفظ التغيير عبر Commit changes.</p>
-<button class="secondary" onclick="copySnapshot()">نسخ النص المشفّر</button>
-<a class="secondary" style="display:block;text-align:center" target="_blank" rel="noopener noreferrer" href="https://github.com/g1ntl607-dev/g1ntl607-dev.github.io/edit/main/fund-view.txt">تحديث النسخة في GitHub</a></div>
-<hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
+<div class="edit">
 <h2>نسخة المدير الاحتياطية</h2>
 <p class="footer-note">تشمل الفواتير وتفتح برمز المدير. احتفظ بها لنفسك. مسح بيانات المتصفح يحذف السجل المحلي.</p>
 <button class="primary" onclick="downloadPrivate()">تنزيل نسخة المدير المشفّرة</button>
-<hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
 </div>
+<hr style="margin:20px 0;border:0;border-top:1px solid var(--line)">
 <p class="footer-note">ملف CSV غير مشفّر ولا يحتوي على الصور.</p>
-        <button class="secondary" style="width:100%;margin-top:9px" onclick="exportCSV()">تصدير سجل الحركات CSV</button>
-
-      </div>
+<button class="secondary" style="width:100%;margin-top:9px" onclick="exportCSV()">تصدير سجل الحركات CSV</button>
+</div>
       <div class="card">
         <div class="card-head"><h2>آلية احتساب العجز</h2></div>
         <div class="notice">إذا كانت مصروفات الشهر أعلى من دفعات العوائل المسجلة، فإن الفرق يُقسم على ٣ عوائل بالتساوي ويظهر ضمن استحقاق الشهر التالي. التقريب إلى هللتين، ويمكن تعديل مبالغ الدفعات يدويًا قبل اعتمادها.</div>
@@ -551,24 +540,21 @@ function vault(next){
  })
 }
 function pinValue(id){return elById(id).value.trim().replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632))}
-function exitFund(){location.replace(location.pathname+(admin?'?manager=1':'?family=1'))}
+function exitFund(){location.replace(location.pathname+'?manager=1')}
 function setMode(next){
  mode=next
- const viewer=mode==='family',restore=mode==='restore',fresh=mode==='new'
- elById('switchMode').hidden=viewer
- elById('installFund').hidden=viewer||!!navigator.standalone
+ const restore=mode==='restore',fresh=mode==='new'
+ elById('installFund').hidden=!!navigator.standalone
  elById('localForm').reset()
- elById('status').textContent=viewer?'دخول العائلة':restore?'استعادة الصندوق':'دخول المدير'
- elById('info').textContent=viewer?'':restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'لا يوجد سجل محفوظ في هذا المتصفح. بعد الدخول يبدأ الصندوق فارغًا. لاسترجاع بياناتك اختر استعادة نسخة احتياطية.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
+ elById('status').textContent=restore?'استعادة الصندوق':'دخول المدير'
+ elById('info').textContent=restore?'اختر النسخة الاحتياطية المشفّرة وأدخل رمز المدير الخاص بها.':fresh?'لا يوجد سجل محفوظ في هذا المتصفح. بعد الدخول يبدأ الصندوق فارغًا. لاسترجاع بياناتك اختر استعادة نسخة احتياطية.':'سجلك محفوظ على هذا الجهاز في هذا المتصفح فقط.'
  elById('fileField').style.display=restore?'':'none'
  elById('sourceFile').required=restore
- elById('codeLabel').textContent=viewer?'رمز العائلة':'رمز المدير'
- elById('code').inputMode=viewer?'text':'numeric'
+ elById('codeLabel').textContent='رمز المدير'
+ elById('code').inputMode='numeric'
  elById('submitLocal').textContent=restore?'استعادة النسخة':'دخول'
  elById('submitLocal').disabled=false
- elById('switchMode').textContent=viewer||restore?'دخول المدير':'فتح نسخة العائلة'
- elById('switchMode').onclick=()=>setMode(viewer||restore?(stored?'login':'new'):'family')
- elById('restore').hidden=restore||viewer
+ elById('restore').hidden=restore
  elById('restore').onclick=()=>setMode('restore')
  elById('authHint').textContent=''
 }
@@ -581,12 +567,12 @@ async function initLocal(){
    req.onerror=()=>reject(req.error)
   })
   stored=await vault()
-  setMode(new URLSearchParams(location.search).get('family')==='1'?'family':stored?'login':'new')
+  setMode(stored?'login':'new')
  }catch{elById('info').textContent='لم يفتح تخزين الجهاز. افتح الرابط في نافذة سفاري أو كروم عادية واسمح بتخزين بيانات الموقع.'}
 }
 elById('localForm').onsubmit=async event=>{
  event.preventDefault()
- const hint=elById('authHint'),pin=pinValue('code'),viewer=mode==='family',fresh=mode==='new',restore=mode==='restore'
+ const hint=elById('authHint'),pin=pinValue('code'),fresh=mode==='new',restore=mode==='restore'
  elById('gate').inert=true
  hint.textContent='جاري الفتح…'
  try{
@@ -596,32 +582,21 @@ elById('localForm').onsubmit=async event=>{
    return
   }
   const file=restore?JSON.parse(await elById('sourceFile').files[0].text()):stored
-  const s=viewer?null:fresh?pack(randomBytes(16)):file.salt
-  const key=viewer?null:await derive(pin,s)
-  const data=viewer?await readFamily(pin):fresh?defaultState():await decrypt(file,key,'manager')
-  if(viewer&&!data){
-   elById('localForm').reset()
-   elById('gate').hidden=true
-   document.body.className='reader'
-   pill.textContent='مشاهدة فقط'
-   document.querySelector('main').innerHTML='<section class="card"><h2>صندوق العائلة</h2><p id="emptyFamily"></p><button class="primary" onclick="location.reload()">إعادة المحاولة</button></section>'
-   elById('emptyFamily').textContent=familyMessage
-   document.querySelectorAll('nav,#goHome,.bottom-nav').forEach(x=>x.remove())
-   return
-  }
+  const s=fresh?pack(randomBytes(16)):file.salt
+  const key=await derive(pin,s)
+  const data=fresh?defaultState():await decrypt(file,key,'manager')
   if(restore&&stored&&!confirm('استبدال سجل هذا الجهاز بالنسخة الاحتياطية؟ نزّل نسخة من السجل الحالي أولًا إذا كنت تحتاجها.')){hint.textContent='تم إلغاء الاستعادة';return}
   if(fresh||restore)stored=await vault(await seal(data,'manager',key,s))
-  state=data;last=JSON.stringify(state);admin=!viewer
-  if(admin){managerKey=key;salt=s}
-  document.body.className=viewer?'reader':'manager'
+  state=data;last=JSON.stringify(state);admin=true
+  managerKey=key;salt=s
+  document.body.className='manager'
   elById('localForm').reset()
   elById('gate').hidden=true
-  pill.textContent=viewer?'مشاهدة فقط':'محفوظ على الجهاز'
+  pill.textContent='محفوظ على الجهاز'
   elById('openingBalance').value=state.openingBalance||''
   elById('reserveTarget').value=state.reserveTarget||0
-  if(viewer)elById('snapshotTime').textContent='نسخة مشاهدة بتاريخ '+new Date(data.snapshotAt).toLocaleString('ar-SA')+' · آخر نسخة متاحة عند الدخول'
   renderAll();window.scrollTo(0,0)
- }catch(e){hint.textContent=viewer?'رمز العائلة غير صحيح.':e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':mode==='login'?'تعذّر فتح السجل. أدخل الرمز الذي كان مستخدمًا عند حفظه.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
+ }catch(e){hint.textContent=e.message==='changed'?'السجل تغيّر في تبويب آخر. حدّث الصفحة.':fresh?'تعذّر حفظ الصندوق. تحقق من سعة الجهاز والسماح بالتخزين.':mode==='login'?'تعذّر فتح السجل. أدخل الرمز الذي كان مستخدمًا عند حفظه.':'تحقق من الرمز ونوع الملف والمساحة المتوفرة.'}
  finally{elById('gate').inert=false}
 }
 async function saveState(tx,photo){
@@ -648,84 +623,6 @@ function downloadCopy(file,kind){
 }
 function downloadPrivate(){if(admin&&stored)downloadCopy(stored,'Backup')}
 // Only the public key is needed to create snapshots. The family code unlocks the private key.
-const familyKeys={"pub":"BCzyIVONd2ViqA1hRYdXlsgS43DMcg5VwnQ30CCukUe3gvB5N5hLZj6/QeVrECao24OkdZGPpNtAFb5ful6S/rg=","salt":"IszT1nq+rHtzwBzaxMdbwA==","iv":"5dKZysA4YBsNzqLt","box":"YDfpfiPG6Opj5emwt/KEjAatT8Bs4BbTN1mcKtkDr66VLeZpx863TSkDbir/KgC5IasqCKWak8N8GWpziHJonMydYpQ2se4y6wNA/Ag1mZAVi72asg9RkAi6jPff527bbzlXNp/yQl/4JzievLQLIu1FFeYgI2htwIXE2j5/bjrJ6qDoghOrFATRbPlCvWotmj1O5YAusqazGw=="}
-const curve={name:'ECDH',namedCurve:'P-256'}
-let snapshot='',familyMessage=''
-async function linkKey(privateKey,publicBytes,usage){
- const pub=await crypto.subtle.importKey('raw',publicBytes,curve,false,[])
- return crypto.subtle.deriveKey({name:'ECDH',public:pub},privateKey,{name:'AES-GCM',length:256},false,[usage])
-}
-async function streamBytes(bytes,stream){
- const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader()
- const chunks=[]
- let total=0
- for(;;){
-  const {value,done}=await reader.read()
-  if(done)break
-  if((total+=value.byteLength)>4000000){await reader.cancel();throw Error()}
-  chunks.push(value)
- }
- return new Uint8Array(await new Blob(chunks).arrayBuffer())
-}
-async function readFamily(pin){
- const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:unpack(familyKeys.iv)},await derive(pin,familyKeys.salt),unpack(familyKeys.box))
- const priv=await crypto.subtle.importKey('pkcs8',raw,curve,false,['deriveKey'])
- let cached
- try{cached=localStorage.getItem('baqiran-family-link')}catch{}
- let remote=''
- familyMessage='لم ينشر المدير بيانات الصندوق بعد.'
- try{
-  const res=await fetch('/fund-view.txt',{cache:'no-store',signal:AbortSignal.timeout(5000)})
-  if(!res.ok)throw Error()
-  remote=(await res.text()).trim()
- }catch{familyMessage='تعذّر تحميل بيانات الصندوق. تحقق من اتصالك.'}
- let newest=null
- for(const packet of new Set([remote,cached])){
-  if(!packet||packet==='pending')continue
-  try{
-   if(packet.length>1500000)throw Error()
-   const bytes=unpack(packet.replaceAll('-','+').replaceAll('_','/'))
-   const key=await linkKey(priv,bytes.slice(0,65),'decrypt')
- const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(65,77),additionalData:enc.encode('baqiran-link-v1')},key,bytes.slice(77))
-   const data=validateLedger(await streamBytes(clear,new DecompressionStream('gzip')))
-   if(!Number.isFinite(Date.parse(data.snapshotAt)))throw Error()
-   if(!newest||Date.parse(data.snapshotAt)>Date.parse(newest.data.snapshotAt))newest={packet,data}
-  }catch{familyMessage='تعذّر قراءة نسخة الصندوق.'}
- }
- if(newest){
-  try{localStorage.setItem('baqiran-family-link',newest.packet)}catch{}
-  return newest.data
- }
- return null
-}
-async function makeCopy(){
- if(!admin||busy)return
- const btn=elById('prepareCopy')
- btn.disabled=true
- elById('issued').hidden=true
- snapshot=''
- try{
-  const data=JSON.parse(last)
-  data.transactions.forEach(t=>delete t.receipt)
-  data.snapshotAt=new Date().toISOString()
-  const pair=await crypto.subtle.generateKey(curve,true,['deriveKey'])
-  const key=await linkKey(pair.privateKey,unpack(familyKeys.pub),'encrypt')
-  const iv=randomBytes(12)
-  const zipped=await streamBytes(enc.encode(JSON.stringify(data)),new CompressionStream('gzip'))
-  const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode('baqiran-link-v1')},key,zipped)
-  const packet=pack(await new Blob([await crypto.subtle.exportKey('raw',pair.publicKey),iv,sealed]).arrayBuffer()).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
-  if(packet.length>1500000)return toast('حجم النسخة كبير جدًا')
-  localStorage.setItem('baqiran-family-link',packet)
-  snapshot=packet
-  elById('issued').hidden=false
-  elById('issued').scrollIntoView({block:'nearest'})
- }catch{toast('تعذّر تحديث النسخة. جرّب متصفحًا حديثًا.')}
- finally{btn.disabled=false}
-}
-async function copySnapshot(){
- if(!admin||!snapshot)return
- try{await navigator.clipboard.writeText(snapshot);toast('تم نسخ النص المشفّر')}catch{prompt('انسخ النص المشفّر',snapshot)}
-}
 
 function num(n){return Number(n)||0}
 function monthTransactions(k){return state.transactions.filter(t=>(t.date||'').slice(0,7)===k)}
